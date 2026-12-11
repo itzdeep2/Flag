@@ -1,1 +1,122 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>organizer desk — FLAG</title><link rel="stylesheet" href="../style.css"><style>.desk{padding:90px 0;min-height:80vh}.desk h1{font:700 clamp(48px,8vw,88px)/.9 'Space Grotesk',sans-serif;letter-spacing:-.08em}.desk h1 span{color:#f23859}.desk-card{margin-top:35px;padding:28px;border:1px solid #48433c;background:#1b1a18;max-width:700px}.desk-card p{color:#aaa49b;line-height:1.7}.desk button{background:transparent;color:#f23859;border:1px solid #f23859;padding:12px 16px;font:11px 'DM Mono',monospace;cursor:pointer}</style></head><body><main class="wrap desk"><div class="eyebrow mono">PRIVATE AREA // AUTHENTICATED</div><h1>FLAG ORGANIZER<br><span>DESK.</span></h1><div class="desk-card"><div class="section-index mono">UNDER CONSTRUCTION</div><h2>The inside comes next.</h2><p>This route is protected and ready for your future organizer tools. You can build the challenge submission review, reward tracking, and page editor here later.</p><p class="mono" style="font-size:11px">STATUS: LOCKED TO ADMIN SESSION</p><button id="logout">LOG OUT ↗</button></div><p style="margin-top:30px"><a href="/" style="color:#aaa">← public site</a></p></main><script>document.querySelector('#logout').addEventListener('click',async()=>{await fetch('/api/logout',{method:'POST'});location.href='/organizer-login.html';});</script></body></html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111">
+  <title>Organizer Desk — FLAG</title>
+  <link rel="stylesheet" href="/style.css">
+
+  <style>
+    .desk {
+      padding: 90px 0;
+      min-height: 80vh;
+    }
+
+    .desk h1 {
+      font: 700 clamp(48px, 8vw, 88px)/.9 'Space Grotesk', sans-serif;
+      letter-spacing: -.08em;
+    }
+
+    .desk h1 span { color: #f23859; }
+
+    .desk-card {
+      margin-top: 35px;
+      padding: 28px;
+      border: 1px solid #48433c;
+      background: #1b1a18;
+      max-width: 700px;
+    }
+
+    .desk-card p {
+      color: #aaa49b;
+      line-height: 1.7;
+    }
+
+    .desk button {
+      background: #f23859;
+      color: white;
+      border: 0;
+      padding: 13px 18px;
+      font: 11px 'DM Mono', monospace;
+      cursor: pointer;
+    }
+
+    .status {
+      color: #70d69b;
+      font: 11px 'DM Mono', monospace;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap desk">
+
+    <div class="eyebrow mono">
+      PRIVATE AREA // AUTHENTICATED
+    </div>
+
+    <h1>
+      FLAG ORGANIZER<br>
+      <span>DESK.</span>
+    </h1>
+
+    <div class="desk-card">
+
+      <div class="section-index mono">
+        ORGANIZER CONSOLE
+      </div>
+
+      <h2>Welcome to FLAG.</h2>
+
+      <p>
+        You have successfully authenticated.
+        This is your private organizer workspace.
+      </p>
+
+      <div class="status">
+        ● SESSION ACTIVE
+      </div>
+
+      <p class="mono" style="font-size:11px">
+        ACCESS LEVEL: ORGANIZER
+      </p>
+
+      <button id="logout">
+        LOG OUT ↗
+      </button>
+
+    </div>
+
+    <p style="margin-top:30px">
+      <a href="/" style="color:#aaa">
+        ← public site
+      </a>
+    </p>
+
+  </main>
+
+  <script>
+    document.querySelector("#logout").addEventListener(
+      "click",
+      async () => {
+        const button = document.querySelector("#logout");
+
+        button.disabled = true;
+        button.textContent = "LOGGING OUT...";
+
+        try {
+          await fetch("/api/logout", {
+            method: "POST",
+            credentials: "same-origin"
+          });
+        } finally {
+          location.replace("/organizer-login.html");
+        }
+      }
+    );
+  </script>
+</body>
+</html>
