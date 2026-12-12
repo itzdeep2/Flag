@@ -1,2 +1,2 @@
-# FLAG
-Cloudflare Worker with static assets and organizer authentication. Replace old repository files with this layout (remove old functions/ and root static duplicates). Deploy with `npx wrangler deploy`, root `/`, no build command. Set runtime secrets ADMIN_PASSWORD and SESSION_SECRET (at least 32 random characters; use a password manager). Rotate previously exposed values. Visit /organizer-login.html. Configure Cloudflare rate limiting for POST /api/login before public use. Logout clears the browser cookie; existing copied tokens expire after eight hours or secret rotation. Dashboard is a placeholder. No live deployment tested.
+# FLAG - HackClub YSWS
+
