@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <meta name="description" content="Build a CTF challenge. Ship it. Let someone else try to break it.">
+  <title>FLAG — Hack Club</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="grain"></div>
+  <header class="topbar wrap">
+    <a class="brand" href="#top" aria-label="Hack Club home"><img src="assets/hackclub-flag.png" alt="Hack Club flag"></a>
+    <nav><a href="#how">how it works</a><a href="#build">what to build</a><a href="#rewards">the good stuff</a><a href="#faq">faq</a></nav>
+    <a class="nav-cta" href="https://rsvp.hackclub.community/flag" target="_blank" rel="noreferrer">get in <span>↗</span></a>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="live-dot"></span> HACK CLUB // FLAG</div>
+        <h1>MAKE A<br><span class="outline">PUZZLE.</span><br><span class="pink">HIDE A FLAG.</span></h1>
+        <p class="hero-sub">Build a challenge. Hide a flag. Leave just enough clues for someone curious enough to find it. Web, crypto, reverse engineering, or something completely your own.</p>
+        <div class="hero-actions"><a class="button primary" href="https://rsvp.hackclub.community/flag" target="_blank" rel="noreferrer">I'M IN <span>↗</span></a><a class="text-link" href="#how">wait, what's this? <span>↓</span></a></div>
+        <div class="hero-note"><span class="mono">[ 001 ]</span> ONE GOOD IDEA IS ENOUGH. SHIP IT.</div>
+      </div>
+      <div class="hero-art terminal-window" aria-label="A clean terminal window showing a FLAG challenge session">
+        <div class="terminal-titlebar">
+          <span class="terminal-filename">flag@hackclub: ~/challenge</span>
+          <span class="terminal-controls"><i></i><i></i><i></i></span>
+        </div>
+        <div class="terminal-body mono">
+          <div class="terminal-welcome">FLAG <span>CHALLENGE ENVIRONMENT</span></div>
+          <p><span class="prompt">guest@flag</span>:<span class="path">~</span>$ ./start-challenge</p>
+          <p class="output muted">initializing challenge environment...</p>
+          <p class="output success">✓ environment ready</p>
+          <p class="output">✓ web exploitation <span class="tag">[WEB]</span></p>
+          <p class="output">✓ cryptography <span class="tag">[CRYPTO]</span></p>
+          <p class="output">✓ reverse engineering <span class="tag">[RE]</span></p>
+          <p class="output">✓ digital forensics <span class="tag">[FORENSICS]</span></p>
+          <div class="terminal-divider"></div>
+          <p><span class="prompt">guest@flag</span>:<span class="path">~</span>$ find the flag.</p>
+          <p class="output muted" id="terminalText">waiting for the first challenge...</p>
+          <p class="terminal-input"><span class="prompt">guest@flag</span>:<span class="path">~</span>$ <span class="cursor-block"> </span></p>
+        </div>
+        <div class="terminal-status"><span><i class="status-light"></i> SYSTEM ONLINE</span><span>SESSION 001 <b>•</b> FLAG</span></div>
+      </div>
+      <div class="scroll-hint mono">SCROLL TO EXPLORE <span>⌄</span></div>
+    </section>
+
+    <section class="ticker" aria-label="Challenge themes"><div class="ticker-track">WEB EXPLOITS <b>✳</b> CRYPTO <b>✳</b> REVERSE ENGINEERING <b>✳</b> FORENSICS <b>✳</b> PUZZLES <b>✳</b> WEB EXPLOITS <b>✳</b> CRYPTO <b>✳</b> REVERSE ENGINEERING <b>✳</b> FORENSICS <b>✳</b> PUZZLES <b>✳</b></div></section>
+
+    <section class="intro wrap" id="how">
+      <div class="section-index mono">01 / THE IDEA</div>
+      <div class="intro-content"><h2>YOU BUILD THE TRAP.<br><em>THEY FIND THE FLAG.</em></h2><p>FLAG is a playground for curious people. Build a challenge with a hidden answer — a website, a file, a strange string, or a tiny program. Someone else follows the clues and tries to find the flag. You make a challenge with a hidden answer — a website, a file, a strange string, a tiny program. Someone else pokes at it, follows the clues, and tries to find the flag.</p><p>No leaderboard pressure. No need to be an expert. Make something interesting, write down how it works, and give people a fair shot at solving it.</p></div>
+      <div class="intro-doodle mono">┌─────────────────────┐<br>│  curiosity > creds  │<br>└─────────────────────┘</div>
+    </section>
+
+    <section class="build-section" id="build"><div class="wrap">
+      <div class="section-index mono">02 / PICK YOUR WEIRD</div><div class="section-heading"><h2>WHAT WILL YOU<br><span>MAKE SOMEONE FIND?</span></h2><p>There isn't one correct format. Pick a corner of the internet you want to understand and turn it into a challenge.</p></div>
+      <div class="challenge-grid">
+        <article class="challenge-card card-pink"><div class="card-no mono">01 — WEB</div><div class="card-icon">⌘</div><h3>Web stuff</h3><p>A tiny site with a trail of clues. Think input handling, browser behaviour, and finding what shouldn't be public.</p><div class="tags"><span>SQLi concepts</span><span>XSS concepts</span></div></article>
+        <article class="challenge-card card-yellow"><div class="card-no mono">02 — CRYPTO</div><div class="card-icon">⌗</div><h3>Secret messages</h3><p>Turn plain text into a puzzle. Give solvers a cipher, a pattern, or a key they have to figure out.</p><div class="tags"><span>ciphers</span><span>encoding</span></div></article>
+        <article class="challenge-card card-blue"><div class="card-no mono">03 — REVERSE</div><div class="card-icon">⌁</div><h3>Inside the file</h3><p>Make a small program or file that rewards careful inspection. The fun is in understanding how it was made.</p><div class="tags"><span>reverse engineering</span><span>logic</span></div></article>
+        <article class="challenge-card card-green"><div class="card-no mono">04 — MISC</div><div class="card-icon">✳</div><h3>Something else</h3><p>Metadata, hidden-in-plain-sight clues, a weird image, or a puzzle that doesn't fit a box. Go for it.</p><div class="tags"><span>forensics</span><span>your idea</span></div></article>
+      </div>
+      <p class="safety-note mono">// Keep it in your own sandbox. Only test systems you own or have clear permission to use.</p>
+    </div></section>
+
+    <section class="steps wrap"><div class="section-index mono">03 / THE ROUTE</div><h2>FROM IDEA TO <span>FLAG FOUND.</span></h2><div class="step-list">
+      <div class="step"><div class="step-num">01</div><div><h3>Make a challenge</h3><p>Build a self-contained web or file-based puzzle. Give it a flag format and a clear solve path.</p></div><div class="step-ascii mono">[ BUILD ]</div></div>
+      <div class="step"><div class="step-num">02</div><div><h3>Test it on a human</h3><p>Ask a friend to try it without hints. Fix broken links, accidental dead ends, and unclear instructions.</p></div><div class="step-ascii mono">[ TEST ]</div></div>
+      <div class="step"><div class="step-num">03</div><div><h3>Ship your first one</h3><p>Share the repo, a working demo, and a short write-up. Your first approved ship gets stickers.</p></div><div class="step-ascii mono">[ SHIP ]</div></div>
+      <div class="step"><div class="step-num">04</div><div><h3>Let people loose</h3><p>Watch people solve it, learn from their feedback, and make the next challenge even better.</p></div><div class="step-ascii mono">[ REPEAT ]</div></div>
+    </div></section>
+
+    <section class="rewards" id="rewards"><div class="wrap rewards-inner"><div class="section-index mono">04 / LOOT DROP</div><div class="rewards-title"><h2>GOOD BUILDS.<br><span>GOODIES.</span></h2><div class="reward-stamp">SHIP<br>IT!<br>✳</div></div><p class="rewards-lede">Build something worth solving and there may be some very fun things headed your way.</p>
+      <div class="reward-grid"><div class="reward-main"><div class="reward-label mono">THE DIGITAL STASH</div><h3>Credits to keep<br>building.</h3><ul><li>Domain + VPS hosting credits</li><li>AI credits for your next project</li><li>More room to experiment</li></ul></div><div class="reward-device"><div class="reward-label mono">THE HARDWARE DRAWER</div><div class="device-emoji">⌁</div><h3>Real-world<br>maker gear.</h3><p>Potential rewards may include Raspberry Pi boards, Flipper Zero, RF One, and other maker / electronics devices.</p></div><div class="reward-first"><div class="burst">★</div><div class="reward-label mono">FIRST SHIP CLUB</div><h3>Stickers.</h3><p>Your first approved ship gets a little something for your laptop.</p><div class="sticker-preview">FLAG<br><small>FOUND IT</small></div></div></div>
+      <p class="fineprint mono">* Reward examples are planned, not guaranteed. Final items, eligibility, and availability depend on funding, sponsors, and review.</p>
+    </div></section>
+
+    <section class="faq wrap" id="faq"><div class="section-index mono">05 / QUESTIONS, PROBABLY</div><h2>BEFORE YOU <span>GO FULL HACKER.</span></h2><div class="faq-list">
+      <details><summary>Do I need to know cybersecurity already? <span>＋</span></summary><p>Nope. Start with a small idea you can explain. The challenge should be fun to solve, not impossible to understand.</p></details>
+      <details><summary>Can I build a web challenge or a binary challenge? <span>＋</span></summary><p>Both. You can make a web-based puzzle, a downloadable file, a small program, or a cryptography challenge.</p></details>
+      <details><summary>What should I submit? <span>＋</span></summary><p>A project repo, a working demo or downloadable challenge, and a short write-up explaining the intended solve path and how to reset it.</p></details>
+      <details><summary>Can I test it on a real website? <span>＋</span></summary><p>Only if you own it or have explicit permission. Keep challenge infrastructure isolated and use dummy data — never real accounts or other people's systems.</p></details>
+      <details><summary>What do I get for shipping? <span>＋</span></summary><p>First approved ship: stickers. Other rewards may include hosting and AI credits or maker hardware, subject to availability and the final program rules.</p></details>
+    </div></section>
+
+    <section class="final-cta"><div class="wrap final-inner"><pre class="cta-ascii mono" aria-hidden="true">   _____ _____ _____
+  / ____|_   _|  __ \
+ | |      | | | |__) |
+ | |      | | |  ___/
+ | |____ _| |_| |
+  \_____|_____|_|</pre><div><div class="eyebrow mono">END OF TRANSMISSION // BEGIN YOURS</div><h2>GOT A FLAG<br>TO HIDE?</h2><a class="button primary" href="https://rsvp.hackclub.community/flag" target="_blank" rel="noreferrer">RSVP HERE <span>↗</span></a></div></div></section>
+  </main>
+
+  <footer class="footer"><div class="wrap footer-top"><div class="footer-brand"><img src="assets/hackclub-flag.png" alt="Hack Club flag"><div class="footer-links"><a href="https://hackclub.com/" target="_blank" rel="noreferrer">Hack Club</a><a href="https://hackclub.enterprise.slack.com/archives/C092AKD8MSP" target="_blank" rel="noreferrer">#flag</a><a href="https://hackclub.enterprise.slack.com/archives/C092AKD8MSP" target="_blank" rel="noreferrer">#flag</a><a href="/organizer-login.html">organizer login</a></div></div><div class="footer-about"><p>Hack Club is a 501(c)(3) nonprofit. We believe you learn best by building, so we're creating community and providing grants so you can make awesome projects.</p><p>Read about Hack Club in <a href="https://www.wsj.com/articles/teen-hackers-try-to-convince-parents-they-are-up-to-good-11569922200" target="_blank" rel="noreferrer">The Wall Street Journal</a>, <a href="https://www.cbsnews.com/sanfrancisco/news/hack-club-hosts-teen-coders-san-francisco/" target="_blank" rel="noreferrer">CBS News</a>, and <a href="https://www.nasa.gov/learning-resources/space-out-this-summer-with-variety-of-nasa-stem-activities/" target="_blank" rel="noreferrer">NASA.gov</a>, or watch us <a href="https://www.youtube.com/live/UbfAhFxDomE?t=7033" target="_blank" rel="noreferrer">on stage with AMD CEO Lisa Su at CES</a>.</p></div></div><div class="wrap footer-bottom"><span>made with 💖 by <a href="#top">Dhritideep Pathak</a> at <a href="https://hackclub.com/" target="_blank" rel="noreferrer">Hack Club</a></span><a class="slack-button" href="https://hackclub.enterprise.slack.com/archives/C092AKD8MSP" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#36C5F0" d="M9.1 1.5a2.1 2.1 0 1 0 0 4.2h2.1V3.6a2.1 2.1 0 0 0-2.1-2.1Zm0 5.6H3.5a2.1 2.1 0 1 0 0 4.2h5.6a2.1 2.1 0 1 0 0-4.2Z"/><path fill="#2EB67D" d="M22.5 9.1a2.1 2.1 0 1 0-4.2 0v2.1h2.1a2.1 2.1 0 0 0 2.1-2.1Zm-5.6 0V3.5a2.1 2.1 0 1 0-4.2 0v5.6a2.1 2.1 0 1 0 4.2 0Z"/><path fill="#ECB22E" d="M14.9 22.5a2.1 2.1 0 1 0 0-4.2h-2.1v2.1a2.1 2.1 0 0 0 2.1 2.1Zm0-5.6h5.6a2.1 2.1 0 1 0 0-4.2h-5.6a2.1 2.1 0 1 0 0 4.2Z"/><path fill="#E01E5A" d="M1.5 14.9a2.1 2.1 0 1 0 4.2 0v-2.1H3.6a2.1 2.1 0 0 0-2.1 2.1Zm5.6 0v5.6a2.1 2.1 0 1 0 4.2 0v-5.6a2.1 2.1 0 1 0-4.2 0Z"/></svg> find us in Slack <span>↗</span></a></div></footer>
+  <script src="script.js"></script>
+</body></html>
