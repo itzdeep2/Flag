@@ -1,7 +1,7 @@
 const E = new TextEncoder();
-const SESSION_HOURS = 72;
-const SESSION_COOKIE = '__Host-flag_session';
-const STATE_COOKIE = '__Host-flag_oauth_state';
+const SESSION_HOURS = 8;
+const SESSION_COOKIE = '__Host-flag_hca_session';
+const STATE_COOKIE = '__Host-flag_hca_state';
 const json = (value, status = 200, extra = {}) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra } });
 const err = (message, status = 400) => json({ error: message }, status);
 const redirect = (path, status = 302, headers = {}) => new Response(null, { status, headers: { location: path, 'cache-control': 'no-store', ...headers } });
@@ -25,67 +25,96 @@ async function bodyJSON(request) {
   const s = await request.text(); if (s.length > 65536) throw Error('Payload too large.');
   return JSON.parse(s || '{}');
 }
-async function authenticate(request, env) {
+const emailKey = v => typeof v === 'string' && v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? v.trim().toLowerCase() : '';
+const slackKey = v => typeof v === 'string' && /^[UW][A-Z0-9]{7,15}$/.test(v.trim().toUpperCase()) ? v.trim().toUpperCase() : '';
+function bootstrap(env) {
+  return new Set([...configuredIds(env.ADMIN_EMAILS)].map(emailKey).filter(Boolean).concat([...configuredIds(env.ADMIN_SLACK_IDS)].map(slackKey).filter(Boolean)));
+}
+async function roleFor(db, env, identity) {
+  const email = identity.email || '', slack = identity.verified_slack_id || '';
+  const keys = bootstrap(env);
+  if ((email && keys.has(email)) || (slack && keys.has(slack))) return 'admin';
+  const grants = await select(db, 'SELECT role FROM staff_grants WHERE active=1 AND identifier IN (?,?)', email, slack);
+  return grants.some(g=>g.role==='admin') ? 'admin' : grants.some(g=>g.role==='reviewer') ? 'reviewer' : null;
+}
+async function ensureStaff(db, identity, role) {
+  let row = await one(db, 'SELECT * FROM staff WHERE hca_id=?', identity.hca_id);
+  if (!row && identity.verified_slack_id) {
+    row = await one(db, 'SELECT * FROM staff WHERE slack_id=? AND hca_id IS NULL', identity.verified_slack_id);
+  }
+  const key = row?.slack_id || `hca:${identity.hca_id}`;
+  if (row) {
+    await run(db, `UPDATE staff SET hca_id=?,verified_slack_id=?,email=?,display_name=?,role=?,active=1,team_id='hca',updated_at=CURRENT_TIMESTAMP WHERE slack_id=?`, identity.hca_id, identity.verified_slack_id, identity.email, identity.display_name, role, key);
+  } else {
+    await run(db, `INSERT INTO staff(slack_id,team_id,display_name,email,role,active,hca_id,verified_slack_id) VALUES(?,'hca',?,?,?,1,?,?) ON CONFLICT(slack_id) DO UPDATE SET display_name=excluded.display_name,email=excluded.email,role=excluded.role,active=1,verified_slack_id=excluded.verified_slack_id`, key, identity.display_name, identity.email, role, identity.hca_id, identity.verified_slack_id);
+  }
+  return {slack_id:key,hca_id:identity.hca_id,verified_slack_id:identity.verified_slack_id,email:identity.email,display_name:identity.display_name,avatar:'',role};
+}
+async function sessionIdentity(request, env) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!/^[a-f0-9]{64}$/.test(token) || !env.DB) return null;
-  const digest = await hash(token);
-  const row = await one(env.DB, `SELECT s.slack_id,s.display_name,s.email,s.avatar,s.role,s.team_id
-    FROM sessions t JOIN staff s ON t.slack_id=s.slack_id
-    WHERE t.token_hash=? AND t.expires_at>? AND s.active=1`, digest, now());
-  return row && row.team_id === env.SLACK_TEAM_ID ? row : null;
+  return await one(env.DB, `SELECT hca_id,email,verified_slack_id,display_name FROM hca_sessions WHERE token_hash=? AND expires_at>?`, await hash(token), now()) || null;
 }
-function staffLanding(staff) { return staff.role === 'admin' ? '/staff/admin/' : '/staff/reviewer/'; }
+async function authenticate(request, env) {
+  const identity = await sessionIdentity(request, env);
+  if (!identity) return {identity:null,actor:null};
+  const role = await roleFor(env.DB, env, identity);
+  if (!role) {
+    await run(env.DB, 'UPDATE staff SET active=0 WHERE hca_id=? AND active=1', identity.hca_id);
+    return {identity,actor:null};
+  }
+  return {identity,actor:await ensureStaff(env.DB, identity, role)};
+}
+function staffLanding(staff) { return staff.role === 'admin' ? '/admin' : '/reviewer'; }
+function oauthReady(env) { return Boolean(env.HCA_CLIENT_ID && env.HCA_CLIENT_SECRET && env.SITE_URL && env.DB); }
+function callbackURI(env) { return `${env.SITE_URL.replace(/\/$/, '')}/auth/hackclub/callback`; }
 async function startOAuth(request, env) {
-  if (!env.SLACK_CLIENT_ID || !env.SLACK_CLIENT_SECRET || !env.SLACK_TEAM_ID || !env.SITE_URL || !env.DB) return redirect('/staff/login.html?error=slack_setup_incomplete');
+  if (!oauthReady(env)) return redirect('/staff/login.html?error=hackclub_auth_setup_incomplete');
   const state = random(24);
-  const uri = `${env.SITE_URL.replace(/\/$/, '')}/auth/slack/callback`;
-  const url = new URL('https://slack.com/openid/connect/authorize');
+  const requested = new URL(request.url).searchParams.get('next');
+  const next = ['/admin','/reviewer'].includes(requested) ? requested : '';
+  const url = new URL('https://auth.hackclub.com/oauth/authorize');
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', 'openid profile email');
-  url.searchParams.set('client_id', env.SLACK_CLIENT_ID);
-  url.searchParams.set('redirect_uri', uri);
+  url.searchParams.set('scope', 'openid profile email slack_id');
+  url.searchParams.set('client_id', env.HCA_CLIENT_ID);
+  url.searchParams.set('redirect_uri', callbackURI(env));
   url.searchParams.set('state', state);
-  return redirect(url.toString(), 302, { 'set-cookie': cookie(STATE_COOKIE, state, 600) });
+  return redirect(url.toString(), 302, { 'set-cookie': cookie(STATE_COOKIE, state + (next === '/admin' ? '.a' : next === '/reviewer' ? '.r' : '.n'), 600) });
 }
 async function finishOAuth(request, env) {
   const url = new URL(request.url);
   const state = url.searchParams.get('state') || '';
-  const original = getCookie(request, STATE_COOKIE);
+  const [original, target] = getCookie(request, STATE_COOKIE).split('.');
   const erase = { 'set-cookie': cookie(STATE_COOKIE, '', 0) };
   if (!/^[a-f0-9]{48}$/.test(state) || state !== original || !url.searchParams.get('code')) return redirect('/staff/login.html?error=authorization_cancelled_or_expired', 302, erase);
-  if (!env.DB || !env.SLACK_TEAM_ID || !env.SLACK_CLIENT_SECRET) return redirect('/staff/login.html?error=slack_setup_incomplete', 302, erase);
-  const uri = `${env.SITE_URL.replace(/\/$/, '')}/auth/slack/callback`;
+  if (!oauthReady(env)) return redirect('/staff/login.html?error=hackclub_auth_setup_incomplete',302,erase);
   try {
-    const form = new URLSearchParams({ code: url.searchParams.get('code'), client_id: env.SLACK_CLIENT_ID, client_secret: env.SLACK_CLIENT_SECRET, redirect_uri: uri, grant_type: 'authorization_code' });
-    const tokenResp = await fetch('https://slack.com/api/openid.connect.token', { method: 'POST', body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+    const form = new URLSearchParams({ code: url.searchParams.get('code'), client_id: env.HCA_CLIENT_ID, client_secret: env.HCA_CLIENT_SECRET, redirect_uri: callbackURI(env), grant_type: 'authorization_code' });
+    const tokenResp = await fetch('https://auth.hackclub.com/oauth/token', { method:'POST', body:form, headers:{'content-type':'application/x-www-form-urlencoded'},redirect:'error' });
     const token = await tokenResp.json();
-    if (!token.ok || !token.access_token) return redirect('/staff/login.html?error=slack_token_exchange_failed', 302, erase);
-    const whoResp = await fetch('https://slack.com/api/openid.connect.userInfo', { headers: { authorization: `Bearer ${token.access_token}` } });
+    if (!tokenResp.ok || typeof token.access_token !== 'string') return redirect('/staff/login.html?error=token_exchange_failed',302,erase);
+    // Use provider-authenticated userinfo over TLS; never trust client-supplied identity or decode an unsigned JWT.
+    const whoResp = await fetch('https://auth.hackclub.com/oauth/userinfo', { headers:{authorization:`Bearer ${token.access_token}`},redirect:'error' });
     const who = await whoResp.json();
-    const slackId = who['https://slack.com/user_id'];
-    const team = who['https://slack.com/team_id'];
-    if (!who.ok || !slackId || team !== env.SLACK_TEAM_ID) return redirect('/staff/login.html?error=wrong_slack_workspace', 302, erase);
-    const admins = configuredIds(env.ADMIN_SLACK_IDS);
-    const reviewers = configuredIds(env.REVIEWER_SLACK_IDS);
-    const existing = await one(env.DB, 'SELECT role,active FROM staff WHERE slack_id=?', slackId);
-    const role = admins.has(slackId) ? 'admin' : existing?.active ? existing.role : (!existing && reviewers.has(slackId) ? 'reviewer' : null);
-    if (!role) return redirect('/staff/login.html?error=not_on_staff_allowlist', 302, erase);
-    const displayName = bounded(who.name || who.preferred_username || slackId, 90);
-    const email = bounded(who.email || '', 150);
-    const avatar = validURL(who.picture || '') || '';
-    await run(env.DB, `INSERT INTO staff(slack_id,team_id,display_name,email,avatar,role,active) VALUES(?,?,?,?,?,?,1)
-      ON CONFLICT(slack_id) DO UPDATE SET display_name=excluded.display_name,email=excluded.email,avatar=excluded.avatar,
-      role=CASE WHEN ?=1 THEN 'admin' ELSE staff.role END,active=CASE WHEN ?=1 THEN 1 ELSE staff.active END,updated_at=CURRENT_TIMESTAMP`,
-      slackId, team, displayName, email, avatar, role, admins.has(slackId) ? 1 : 0, admins.has(slackId) ? 1 : 0);
+    if (!whoResp.ok || typeof who.sub !== 'string' || !/^ident![A-Za-z0-9_-]{1,100}$/.test(who.sub)) return redirect('/staff/login.html?error=invalid_identity',302,erase);
+    const identity = {hca_id:who.sub,email:who.email_verified===true?emailKey(who.email):'',verified_slack_id:slackKey(who.slack_id),display_name:bounded(who.name || who.nickname || 'Hack Club member',90)};
+    const role = await roleFor(env.DB,env,identity);
+    // Invalidate earlier sessions on sign-in so updated provider claims replace stale snapshots.
     const tokenValue = random(32);
-    await run(env.DB, 'INSERT INTO sessions(token_hash,slack_id,expires_at) VALUES(?,?,?)', await hash(tokenValue), slackId, now() + SESSION_HOURS * 3600);
-    const responseHeaders = new Headers({ location: staffLanding({ role }), 'cache-control': 'no-store' });
-    responseHeaders.append('set-cookie', cookie(STATE_COOKIE, '', 0));
-    responseHeaders.append('set-cookie', cookie(SESSION_COOKIE, tokenValue, SESSION_HOURS * 3600));
-    return new Response(null, { status: 302, headers: responseHeaders });
-  } catch (e) {
-    console.error('Slack callback error', e?.message);
-    return redirect('/staff/login.html?error=slack_signin_failed', 302, erase);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM hca_sessions WHERE hca_id=? OR expires_at<=?').bind(identity.hca_id,now()),
+      env.DB.prepare('INSERT INTO hca_sessions(token_hash,hca_id,email,verified_slack_id,display_name,expires_at) VALUES(?,?,?,?,?,?)').bind(await hash(tokenValue),identity.hca_id,identity.email,identity.verified_slack_id,identity.display_name,now()+SESSION_HOURS*3600)
+    ]);
+    if (role) await ensureStaff(env.DB,identity,role);
+    else await run(env.DB,'UPDATE staff SET active=0 WHERE hca_id=?',identity.hca_id);
+    const landing = !role || (target==='a' && role!=='admin') ? '/' : target==='r' ? '/reviewer' : staffLanding({role});
+    const headers = new Headers({location:landing,'cache-control':'no-store'});
+    headers.append('set-cookie',cookie(STATE_COOKIE,'',0));
+    headers.append('set-cookie',cookie(SESSION_COOKIE,tokenValue,SESSION_HOURS*3600));
+    return new Response(null,{status:302,headers});
+  } catch(e) {
+    console.error('Hack Club Auth callback failed');
+    return redirect('/staff/login.html?error=hackclub_signin_failed',302,erase);
   }
 }
 async function api(request, env, actor, path, url) {
@@ -276,18 +305,27 @@ async function api(request, env, actor, path, url) {
     }
     return json({ok:true});
   }
-  if (method === 'GET' && path === '/api/staff') return json({ items:await select(db,'SELECT slack_id,team_id,display_name,email,avatar,role,active,created_at FROM staff ORDER BY role,display_name') });
-  if (method === 'POST' && path === '/api/staff') {
-    const slackId=bounded(b.slack_id,40),role=bounded(b.role,20),name=bounded(b.display_name,90)||slackId;
-    if(!/^[UW][A-Z0-9]{7,15}$/.test(slackId)||!['admin','reviewer'].includes(role))return err('Enter a valid Slack member ID and role.');
-    const existing=await one(db,'SELECT * FROM staff WHERE slack_id=?',slackId);
-    if(existing){
-      if(configuredIds(env.ADMIN_SLACK_IDS).has(slackId)&&role!=='admin')return err('Bootstrap admins cannot be downgraded.',409);
-      await run(db,'UPDATE staff SET role=?,active=?,updated_at=CURRENT_TIMESTAMP WHERE slack_id=?',role,b.active===false?0:1,slackId);
-    } else {
-      await run(db,'INSERT INTO staff(slack_id,team_id,display_name,role,active) VALUES(?,?,?,?,1)',slackId,env.SLACK_TEAM_ID,name,role);
+  if (method === 'GET' && path === '/api/staff') {
+    const items=await select(db,'SELECT identifier,role,active,created_at FROM staff_grants ORDER BY active DESC,role,identifier');
+    const roots=bootstrap(env);
+    for (const identifier of roots) {
+      const existing=items.find(x=>x.identifier===identifier);
+      if(existing) Object.assign(existing,{role:'admin',active:1,bootstrap:true});
+      else items.push({identifier,role:'admin',active:1,bootstrap:true});
     }
-    await audit(db,actor.slack_id,'set_staff_role',`staff:${slackId}`,{role,active:b.active!==false}).run();
+    return json({items});
+  }
+  if (method === 'POST' && path === '/api/staff') {
+    const identifier=emailKey(b.identifier)||slackKey(b.identifier), role=b.role;
+    if(!identifier||!['admin','reviewer'].includes(role)||typeof b.active!=='boolean')return err('Enter a valid email or Slack member ID, role and access status.');
+    if(bootstrap(env).has(identifier))return err('Bootstrap admins are managed through Cloudflare runtime settings.',409);
+    await db.batch([
+      db.prepare(`INSERT INTO staff_grants(identifier,role,active) VALUES(?,?,?) ON CONFLICT(identifier) DO UPDATE SET role=excluded.role,active=excluded.active,updated_at=CURRENT_TIMESTAMP`).bind(identifier,role,b.active?1:0),
+      audit(db,actor.slack_id,'set_staff_role','staff:'+identifier,{role,active:b.active})
+    ]);
+    // Refresh affected existing staff rows for statistics; all protected requests independently resolve the live grants.
+    const affected=await select(db,'SELECT hca_id,email,verified_slack_id,slack_id FROM staff WHERE hca_id IS NOT NULL AND (email=? OR verified_slack_id=?)',identifier,identifier);
+    for(const person of affected){const effective=await roleFor(db,env,person);await run(db,'UPDATE staff SET role=COALESCE(?,role),active=? WHERE slack_id=?',effective,effective?1:0,person.slack_id);}
     return json({ok:true});
   }
   if (method === 'GET' && path === '/api/reviewathons') return json({ items:await select(db,'SELECT * FROM reviewathons ORDER BY id DESC LIMIT 30') });
@@ -303,41 +341,55 @@ async function api(request, env, actor, path, url) {
   if (method === 'GET' && path === '/api/audit') return json({ items:await select(db,'SELECT a.*,s.display_name AS actor_name FROM audit_log a LEFT JOIN staff s ON s.slack_id=a.actor_id ORDER BY a.id DESC LIMIT 200') });
   return err('Unknown staff API route.',404);
 }
+async function asset(request,env,path,privatePage=false) {
+  const response=await env.ASSETS.fetch(new Request(new URL(path,request.url),request));
+  if(!privatePage)return response;
+  const headers=new Headers(response.headers);headers.set('cache-control','private, no-store');
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
 export default {
   async fetch(request, env) {
-    const u = new URL(request.url), path=u.pathname;
-    if (path === '/auth/slack/start' && request.method==='GET') return startOAuth(request,env);
-    if (path === '/auth/slack/callback' && request.method==='GET') return finishOAuth(request,env);
-    if (path === '/staff/login' || path === '/organizer-login' || path === '/organizer-login.html') return redirect('/staff/login.html');
-    if (path === '/api/login') return err('Password login was removed. Use Sign in with Slack.',410);
-    if (path === '/staff/login.html' || path==='/staff/ui.css') return env.ASSETS.fetch(request);
-    if (path === '/auth/logout') {
+    const u=new URL(request.url), path=u.pathname;
+    if(path==='/auth/hackclub/start' && request.method==='GET')return startOAuth(request,env);
+    if(path==='/auth/hackclub/callback' && request.method==='GET')return finishOAuth(request,env);
+    if(['/auth/slack/start','/auth/slack/callback','/api/login'].includes(path))return err('Legacy login removed. Use Hack Club Auth.',410);
+    if(['/staff/login','/organizer-login','/organizer-login.html'].includes(path))return redirect('/staff/login.html');
+    if(path==='/auth/logout'){
       if(request.method!=='POST'||request.headers.get('origin')!==u.origin)return err('Forbidden.',403);
       const token=getCookie(request,SESSION_COOKIE);
-      if(token && env.DB)await run(env.DB,'DELETE FROM sessions WHERE token_hash=?',await hash(token));
+      if(token&&env.DB)await run(env.DB,'DELETE FROM hca_sessions WHERE token_hash=?',await hash(token));
       return json({ok:true},200,{'set-cookie':cookie(SESSION_COOKIE,'',0)});
     }
-    if(path.startsWith('/api/') || path.startsWith('/staff/') || path==='/organizer' || path.startsWith('/organizer/')) {
-      if(!env.DB)return err('D1 database binding is missing. Follow setup instructions.',503);
-      let actor;
-      try { actor=await authenticate(request,env); } catch(e) { console.error('Database error',e?.message);return err('Database not initialized. Apply D1 migrations.',503); }
+    // Explicit static allowlist prevents alternate asset URLs bypassing staff checks.
+    const publicAssets={'/':'/index.html','/index.html':'/index.html','/style.css':'/style.css','/script.js':'/script.js','/assets/hackclub-flag.png':'/assets/hackclub-flag.png','/staff/login.html':'/staff/login.html','/staff/ui.css':'/staff/ui.css'};
+    if(Object.hasOwn(publicAssets,path))return ['GET','HEAD'].includes(request.method)?asset(request,env,publicAssets[path]):err('Method not allowed.',405);
+    const adminPath=['/admin','/admin/','/admin.html','/admin/index.html','/staff/admin','/staff/admin/','/staff/admin/index.html','/staff/admin.html'].includes(path);
+    const reviewerPath=['/reviewer','/reviewer/','/reviewer.html','/reviewer/index.html','/staff/reviewer','/staff/reviewer/','/staff/reviewer/index.html','/staff/reviewer.html'].includes(path);
+    const staffRoot=['/staff','/staff/','/organizer','/organizer/','/organizer/index.html'].includes(path);
+    const apiPath=path.startsWith('/api/');
+    if(adminPath||reviewerPath||staffRoot||apiPath||path==='/staff/app.js'){
+      if(!env.DB)return err('D1 database binding missing.',503);
+      let auth;
+      try{auth=await authenticate(request,env);}catch(e){console.error('Authentication database error');return err('Database not initialized. Apply D1 migrations.',503);}
+      const {identity,actor}=auth;
       if(!actor){
-        if(path.startsWith('/api/'))return err('Sign in with Slack first.',401);
-        return redirect('/staff/login.html');
+        if(apiPath)return err('Staff authentication required.',identity?403:401);
+        if(path==='/staff/app.js'||identity)return redirect('/');
+        const next=adminPath?'?next=/admin':reviewerPath?'?next=/reviewer':'';
+        return redirect('/auth/hackclub/start'+next);
       }
-      if(path==='/organizer' || path.startsWith('/organizer/'))return redirect(staffLanding(actor));
-      if(path==='/staff/' || path==='/staff')return redirect(staffLanding(actor));
-      if(path.startsWith('/staff/admin') && !staffAdmin(actor))return redirect('/staff/reviewer/');
-      if(path.startsWith('/api/')){
+      if(adminPath && !staffAdmin(actor))return redirect('/');
+      if(apiPath){
         if(!['GET','POST'].includes(request.method))return err('Method not allowed.',405);
-        if(request.method==='POST' && request.headers.get('origin')!==u.origin)return err('Cross-origin request rejected.',403);
-        try {return await api(request,env,actor,path,u);}catch(e){console.error('API error',e?.message);return err('Request could not be completed.',500);}
+        if(request.method==='POST'&&request.headers.get('origin')!==u.origin)return err('Cross-origin request rejected.',403);
+        try{return await api(request,env,actor,path,u);}catch(e){console.error('Staff API error',e?.message);return err('Request could not be completed.',500);}
       }
       if(!['GET','HEAD'].includes(request.method))return err('Method not allowed.',405);
-      return env.ASSETS.fetch(request);
+      if(staffRoot)return redirect(staffLanding(actor));
+      if(adminPath&&path!=='/admin')return redirect('/admin');
+      if(reviewerPath&&path!=='/reviewer')return redirect('/reviewer');
+      return asset(request,env,adminPath?'/staff/admin/index.html':reviewerPath?'/staff/reviewer/index.html':'/staff/app.js',true);
     }
-    if(path==='/staff/app.js')return redirect('/staff/login.html');
-    if(!['GET','HEAD'].includes(request.method))return err('Method not allowed.',405);
-    return env.ASSETS.fetch(request);
+    return err('Not found.',404);
   }
 };
