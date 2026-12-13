@@ -113,7 +113,7 @@ async function finishOAuth(request, env) {
     headers.append('set-cookie',cookie(SESSION_COOKIE,tokenValue,SESSION_HOURS*3600));
     return new Response(null,{status:302,headers});
   } catch(e) {
-    console.error('Hack Club Auth callback failed');
+    console.error('Hack Club Auth callback failed', e?.name, e?.message);
     return redirect('/staff/login.html?error=hackclub_signin_failed',302,erase);
   }
 }
